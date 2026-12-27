@@ -188,7 +188,7 @@ def _read_nodes(f, is_ascii: bool, data_size):
 
     _fast_forward_to_end_block(f, "Nodes")
 
-    return points, tags, dim_tags
+    return points[:idx], tags[:idx], dim_tags[:idx]
 
 
 def _read_elements(
