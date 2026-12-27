@@ -3,6 +3,8 @@ I/O for MED/Salome, cf.
 <https://docs.salome-platform.org/latest/dev/MEDCoupling/developer/med-file.html>.
 """
 
+from copy import copy
+
 import numpy as np
 
 from .._common import num_nodes_per_cell
@@ -75,7 +77,7 @@ def read(filename):
 
     # Information for point tags
     point_tags = {}
-    fas = mesh["FAS"] if "FAS" in mesh else f["FAS"][mesh_name]
+    fas = mesh["FAS"] if "FAS" in mesh else f.get("FAS", {}).get(mesh_name, {})
     if "NOEUD" in fas:
         point_tags = _read_families(fas["NOEUD"])
 
@@ -213,6 +215,32 @@ def _read_families(fas_data):
 def write(filename, mesh):
     import h5py
 
+    # MED stores one connectivity section per cell type.
+    blocks = {}
+    for i, block in enumerate(mesh.cells):
+        blocks.setdefault(block.type, []).append(i)
+
+    if len(blocks) != len(mesh.cells):
+        cells = []
+        cell_data = {name: [] for name in mesh.cell_data}
+        for indices in blocks.values():
+            block = copy(mesh.cells[indices[0]])
+            block.data = np.concatenate([mesh.cells[i].data for i in indices])
+            cells.append(block)
+            for name, values in mesh.cell_data.items():
+                parts = [values[i] for i in indices]
+                if all(part is None for part in parts):
+                    cell_data[name].append(None)
+                elif any(part is None for part in parts):
+                    raise WriteError(
+                        f"Incomplete cell data {name!r} for {block.type} blocks."
+                    )
+                else:
+                    cell_data[name].append(np.concatenate(parts))
+        mesh = copy(mesh)
+        mesh.cells = cells
+        mesh.cell_data = cell_data
+
     # MED doesn't support compression,
     # <https://github.com/nschloe/meshio/issues/781#issuecomment-616438066>
     # compression = None
@@ -267,8 +295,6 @@ def write(filename, mesh):
         family.attrs.create("NBR", len(mesh.points))
 
     # Cells (mailles in French)
-    if len(mesh.cells) != len(np.unique([c.type for c in mesh.cells])):
-        raise WriteError("MED files cannot have two sections of the same cell type.")
     cells_group = time_step.create_group("MAI")
     cells_group.attrs.create("CGT", 1)
     for k, cell_block in enumerate(mesh.cells):
