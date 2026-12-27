@@ -400,8 +400,17 @@ def _read_set(f, params_map):
 
 
 def write(
-    filename, mesh: Mesh, float_fmt: str = ".16e", translate_cell_names: bool = True
+    filename,
+    mesh: Mesh,
+    float_fmt: str = ".16e",
+    translate_cell_names: bool = True,
+    mapping=None,
 ) -> None:
+    """Use mapping to override meshio-to-Abaqus element names for this write."""
+    cell_names = meshio_to_abaqus_type
+    if translate_cell_names and mapping is not None:
+        cell_names = {**cell_names, **mapping}
+
     with open_file(filename, "wt") as f:
         f.write("*HEADING\n")
         f.write("Abaqus DataFile Version 6.14\n")
@@ -414,9 +423,7 @@ def write(
         for cell_block in mesh.cells:
             cell_type = cell_block.type
             node_idcs = cell_block.data
-            name = (
-                meshio_to_abaqus_type[cell_type] if translate_cell_names else cell_type
-            )
+            name = cell_names[cell_type] if translate_cell_names else cell_type
             f.write(f"*ELEMENT, TYPE={name}\n")
             for row in node_idcs:
                 eid += 1

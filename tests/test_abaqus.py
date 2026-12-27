@@ -47,6 +47,20 @@ def test_reference_file(filename, ref_sum, ref_num_cells, ref_num_cell_sets):
     assert len(mesh.cell_sets) == ref_num_cell_sets
 
 
+def test_element_type_mapping(tmp_path):
+    filepath = tmp_path / "hex.inp"
+    mesh = helpers.hex_mesh
+
+    meshio.abaqus.write(filepath, mesh)
+    default_output = filepath.read_text()
+
+    meshio.abaqus.write(filepath, mesh, mapping={"hexahedron": "C3D8"})
+    assert "*ELEMENT, TYPE=C3D8" in filepath.read_text().splitlines()
+
+    meshio.abaqus.write(filepath, mesh)
+    assert filepath.read_text() == default_output
+
+
 def test_elset(tmp_path):
     points = np.array(
         [[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [2.0, 0.5, 0.0], [0.0, 0.5, 0.0]]
