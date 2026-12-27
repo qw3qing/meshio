@@ -9,6 +9,25 @@ import meshio
 from . import helpers
 
 
+def test_vtu_invalid_appended_base64():
+    import base64
+    import binascii
+    from xml.etree import ElementTree as ET
+
+    from meshio._exceptions import ReadError
+    from meshio.vtu._vtu import VtuReader
+
+    reader = VtuReader.__new__(VtuReader)
+    reader.compression = None
+    reader.appended_data = "AA"
+    reader.read_uncompressed_binary = lambda data, dtype: base64.b64decode(data)
+    array = ET.fromstring('<DataArray type="UInt8" format="appended" offset="0"/>')
+
+    with pytest.raises(ReadError, match="Invalid Base64 encoding") as exc_info:
+        reader.read_data(array)
+    assert isinstance(exc_info.value.__cause__, binascii.Error)
+
+
 def test_cells_dict():
     mesh = copy.deepcopy(helpers.tri_mesh)
     assert len(mesh.cells_dict) == 1

@@ -5,6 +5,7 @@ I/O for VTU.
 """
 
 import base64
+import binascii
 import re
 import sys
 import zlib
@@ -555,7 +556,10 @@ class VtuReader:
                 else self.read_compressed_binary
             )
             assert self.appended_data is not None
-            data = reader(self.appended_data[offset:], dtype)
+            try:
+                data = reader(self.appended_data[offset:], dtype)
+            except binascii.Error as exc:
+                raise ReadError("Invalid Base64 encoding in appended VTU data.") from exc
         else:
             raise ReadError(f"Unknown data format '{fmt}'.")
 
